@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Клиометр</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@sgratzl/chartjs-chart-boxplot@4.3.0/build/index.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f4f0e8; --card:#fffdfa; --card2:#f8f3ea; --border:#d7ccbc;
+  --text:#1e1b16; --muted:#72685c; --accent:#8b4513; --accent-s:#f2e5d6;
+  --a2:#285a84; --a2s:#e7f1fa; --green:#2d6a4f; --green-s:#e4f1ea;
+  --red:#a4382d; --red-s:#f8e5e2; --shadow:0 4px 20px rgba(52,34,10,.10);
+  --r:14px; --rsm:9px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:Georgia,"Times New Roman",serif;line-height:1.55;min-height:100vh}
+.app{max-width:600px;margin:0 auto;padding:16px}
+
+.header{background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--border);border-radius:var(--r);padding:18px 20px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+.header h1{font-size:26px;color:var(--accent);margin-bottom:2px}
+.header p{font-size:13px;color:var(--muted)}
+
+/* Экраны */
+.screen{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:12px;box-shadow:var(--shadow);display:none}
+.screen.active{display:block}
+.screen-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:6px}
+.screen h2{font-size:17px;margin-bottom:12px}
+
+/* Строка документа */
+#doc-bar{background:var(--green-s);border:1px solid #b7dfc9;border-radius:var(--rsm);padding:10px 14px;margin-bottom:12px;display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#doc-bar.visible{display:flex}
+#doc-bar-info{font-size:13px;color:var(--green);font-weight:700}
+#doc-bar-info span{font-size:12px;color:var(--muted);font-weight:400;margin-left:6px}
+#doc-save-btn{background:var(--green);color:#fff;border:none;border-radius:var(--rsm);padding:9px 16px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+
+input[type=url],input[type=text],select,textarea{width:100%;border:1px solid var(--border);border-radius:var(--rsm);background:var(--card);color:var(--text);padding:12px 14px;font:inherit;font-size:15px;outline:none;margin-bottom:10px}
+input:focus,select:focus,textarea:focus{border-color:rgba(139,69,19,.5);box-shadow:0 0 0 3px rgba(139,69,19,.09)}
+textarea{min-height:80px;resize:vertical}
+
+.btn{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;border-radius:var(--rsm);font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .15s}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.45;cursor:default}
+.btn-soft{background:var(--accent-s);color:var(--accent)}
+.btn-green{background:var(--green);color:#fff}
+.btn-blue{background:var(--a2);color:#fff}
+.btn-sm{padding:9px 13px;font-size:13px}
+.btn-back{background:transparent;border:1px solid var(--border);color:var(--muted);width:auto;padding:8px 14px;font-size:13px}
+
+.big-btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.big-btn{width:100%;padding:18px 14px;background:var(--card2);border:2px solid var(--border);border-radius:var(--rsm);text-align:center;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.big-btn:hover{border-color:var(--accent);background:var(--accent-s)}
+.big-btn strong{display:block;font-size:15px;color:var(--accent);margin-bottom:4px}
+.big-btn span{font-size:12px;color:var(--muted)}
+
+.scale-grid{display:grid;gap:8px;margin-bottom:12px}
+.scale-btn{width:100%;padding:13px 14px;background:var(--card2);border:1px solid var(--border);border-radius:var(--rsm);text-align:left;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.scale-btn:hover,.scale-btn.selected{border-color:var(--accent);background:var(--accent-s)}
+.scale-btn strong{display:block;font-size:15px;color:var(--accent)}
+.scale-btn span{font-size:12px;color:var(--muted)}
+
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.check-item{display:flex;align-items:center;gap:8px;font-size:14px;padding:8px 10px;background:var(--card2);border-radius:var(--rsm);cursor:pointer}
+.check-item input{width:16px;height:16px;cursor:pointer;accent-color:var(--accent)}
+.checks-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+
+.chart-type-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.chart-type-btn{padding:10px 8px;background:var(--card2);border:1px solid var(--border);border-radius:var(--rsm);font:inherit;font-size:13px;cursor:pointer;text-align:center;transition:border-color .15s,background .15s}
+.chart-type-btn:hover,.chart-type-btn.selected{border-color:var(--accent);background:var(--accent-s);color:var(--accent);font-weight:700}
+
+.msg{border-radius:var(--rsm);padding:11px 13px;font-size:13px;margin-top:8px}
+.msg-info{background:var(--card2);color:var(--muted)}
+.msg-error{background:var(--red-s);color:var(--red)}
+.msg-ok{background:var(--green-s);color:var(--green)}
+
+.stats-table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:14px}
+.stats-table th,.stats-table td{border:1px solid var(--border);padding:8px 12px;text-align:left}
+.stats-table th{background:var(--card2);font-weight:700;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.stats-table tr:nth-child(even) td{background:rgba(248,243,234,.5)}
+.stats-table td:last-child{font-weight:700;color:var(--accent);text-align:right}
+
+.norm-test{padding:12px 13px;border-top:1px solid var(--border)}
+.norm-test-name{font-size:13px;font-weight:700;margin-bottom:4px}
+.norm-values{font-size:13px;color:var(--muted);margin-bottom:4px}
+.verdict{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.verdict.ok{background:var(--green-s);color:var(--green)}
+.verdict.no{background:var(--red-s);color:var(--red)}
+.norm-explain{font-size:12px;color:var(--muted);margin-top:6px}
+
+.chart-wrap{background:var(--card2);border:1px solid var(--border);border-radius:var(--rsm);padding:14px;margin-bottom:14px}
+.chart-canvas-wrap{position:relative;height:240px}
+.axis-inputs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.axis-inputs label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+.axis-inputs input{margin-bottom:0;font-size:13px;padding:8px 10px}
+
+.section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+.freq-wrap{overflow-x:auto;margin-bottom:14px}
+.freq-table{width:100%;border-collapse:collapse;font-size:13px}
+.freq-table th,.freq-table td{border:1px solid var(--border);padding:7px 10px}
+.freq-table th{background:var(--card2);font-weight:700;text-align:left}
+.freq-table td:not(:first-child){text-align:right}
+
+.edu-box{background:var(--a2s);border:1px solid rgba(40,90,132,.2);border-radius:var(--rsm);padding:12px 14px;font-size:13px;color:#1a3a55;margin-bottom:12px}
+.edu-box strong{display:block;margin-bottom:4px}
+
+.hidden{display:none!important}
+
+/* Блоки-аккордеоны (индуктивная статистика) */
+.accordion-btn{width:100%;padding:13px 16px;background:var(--a2s);border:1px solid rgba(40,90,132,.25);border-radius:var(--rsm);text-align:left;cursor:pointer;font:inherit;font-size:14px;font-weight:700;color:var(--a2);margin-bottom:8px;transition:background .15s}
+.accordion-btn:hover{background:#d8eaf8}
+.accordion-body{border:1px solid rgba(40,90,132,.2);border-radius:var(--rsm);padding:14px;margin-bottom:12px;background:var(--card)}
+
+/* Интерпретация */
+.interp-block{border:1px solid var(--border);border-radius:var(--rsm);padding:16px;background:var(--card2);margin-bottom:12px}
+.interp-block-header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.interp-block-num{width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.interp-block-title{font-size:15px;font-weight:700}
+.interp-guidance{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--accent-s);border-radius:var(--rsm);padding:12px;margin-bottom:10px}
+.interp-hint-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:6px}
+.interp-list{font-size:13px;line-height:1.55;padding-left:18px;margin:0}
+.interp-list li{margin-bottom:4px}
+.interp-phrases{font-size:13px;line-height:1.55;padding-left:0;margin:0;list-style:none}
+.interp-phrases li{color:var(--muted);font-style:italic;margin-bottom:4px}
+.interp-example{margin-top:8px;background:#e4f1ea;border-left:3px solid #2d6a4f;border-radius:0 var(--rsm) var(--rsm) 0;padding:12px 14px;font-size:13px;line-height:1.65}
+.interp-example-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#2d6a4f;margin-bottom:6px}
+
+/* Таблица метаданных */
+.table-meta-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.table-meta-label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px}
+.table-meta-input{margin-bottom:0;font-size:14px;padding:9px 12px}
+
+/* Корреляция */
+.scatter-wrap{height:260px;background:#fff;border-radius:var(--rsm);border:1px solid var(--border);padding:8px;margin-bottom:12px;position:relative}
+.corr-normality-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.corr-normality-box{padding:12px;border-radius:var(--rsm);background:var(--card2);border:1px solid var(--border)}
+.corr-normality-label{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.corr-normality-value{font-size:13px;margin-bottom:4px}
+.corr-normality-verdict{font-size:12px;font-weight:700}
+.corr-check-block{border:1px solid var(--border);border-radius:var(--rsm);margin-bottom:10px;overflow:hidden}
+.corr-check-title{background:var(--card2);padding:9px 13px;font-size:13px;font-weight:700;border-bottom:1px solid var(--border);color:var(--accent)}
+.corr-check-body{padding:12px 13px}
+.corr-check-hint{font-size:12px;color:var(--muted);margin-top:8px;font-style:italic}
+.corr-rec{padding:12px 14px;border-radius:var(--rsm);background:var(--a2s);border-left:3px solid var(--a2);font-size:13px;margin-top:10px;line-height:1.6}
+.stars{color:var(--accent);font-weight:700;letter-spacing:1px}
+.sig-legend{font-size:12px;color:var(--muted);margin-top:6px}
+.sig-legend span{margin-right:14px}
+.pearson-warning{background:#fffbe6;border:1px solid #d4b800;border-left:4px solid #d4b800;border-radius:var(--rsm);padding:12px 14px;margin-bottom:10px;font-size:13px}
+.pearson-warning strong{display:block;margin-bottom:6px;color:#5a4800}
+.pearson-conditions{padding-left:18px;margin:8px 0 4px;font-size:13px;color:#3a3000;line-height:1.75}
+.pearson-conditions li{margin-bottom:3px}
+.mini-bp-row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+.mini-bp-item{flex:1;min-width:140px}
+.mini-bp-label{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px}
+
+/* Сравнение групп */
+.gc-result{border:1px solid var(--border);border-radius:var(--rsm);padding:14px;background:var(--card2);margin-top:10px}
+.gc-result-title{font-size:14px;font-weight:700;color:var(--accent);margin-bottom:10px}
+.gc-stat-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px}
+.gc-stat-table th{background:var(--card2);padding:7px 10px;text-align:left;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--border)}
+.gc-stat-table td{padding:8px 10px;border-bottom:1px solid var(--border)}
+.gc-verdict{padding:10px 14px;border-radius:var(--rsm);font-size:13px;font-weight:700;margin-top:8px}
+.gc-verdict.sig{background:var(--green-s);color:var(--green)}
+.gc-verdict.nosig{background:var(--red-s);color:var(--red)}
+
+/* Боксплот */
+.outlier-list{font-size:12px;color:var(--muted);margin-top:6px}
+.outlier-mild{color:#8a5d16}
+.outlier-extreme{color:var(--red)}
+.boxplot-legend-inner{background:var(--card2);border:1px solid var(--border);border-radius:var(--rsm);padding:12px 14px;margin-top:10px;font-size:13px}
+.bl-title{font-weight:700;color:var(--accent);margin-bottom:8px;font-size:13px}
+.bl-row{display:flex;align-items:center;gap:10px;margin-bottom:5px}
+.bl-label{color:var(--text);line-height:1.4}
+.bl-line{display:inline-block;width:28px;height:3px;border-radius:2px;flex-shrink:0;background:rgba(139,69,19,.7)}
+.bl-median{background:rgba(139,69,19,1)}
+.bl-box{display:inline-block;width:28px;height:16px;background:rgba(139,69,19,.15);border:2px solid rgba(139,69,19,.7);border-radius:2px;flex-shrink:0}
+.bl-dot{display:inline-block;width:28px;text-align:center;flex-shrink:0;font-size:14px}
+.bl-mild{color:#8a5d16}
+.bl-extreme{color:var(--red)}
+
+.actions{display:grid;gap:8px;margin-top:14px}
+@media(max-width:500px){.interp-guidance,.corr-normality-grid,.big-btn-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="header">
+  <h1>Клиометр</h1>
+  <p>Учебный инструмент статистического анализа</p>
+</div>
+
+<!-- Строка документа (всегда видна, когда есть накопленные результаты) -->
+<div id="doc-bar">
+  <div id="doc-bar-info">В документе: <span id="doc-count">0</span> анализов</div>
+  <button id="doc-save-btn" onclick="saveAllToDoc()">Сохранить документ</button>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 1: Начало
+     ══════════════════════════════════════════ -->
+<div class="screen active" id="screen-home">
+  <h2>Начало работы</h2>
+  <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Ваша фамилия</label>
+  <input type="text" id="studentSurname" placeholder="Иванова"/>
+  <div class="section-title">Выберите тип анализа</div>
+  <div class="big-btn-grid">
+    <button class="big-btn" onclick="startDescriptive()">
+      <strong>Описательная статистика</strong>
+      <span>Частоты, средние, разброс, нормальность</span>
+    </button>
+    <button class="big-btn" onclick="showScreen('screen-ind-choice')">
+      <strong>Индуктивная статистика</strong>
+      <span>Корреляция, сравнение групп</span>
+    </button>
+  </div>
+  <div id="doc-export-area" class="hidden" style="margin-top:10px">
+    <div id="doc-export-msg"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 2: Загрузка таблицы (описательная)
+     ══════════════════════════════════════════ -->
+<div class="screen" id="screen-desc-load">
+  <div class="screen-label">Описательная статистика — шаг 1</div>
+  <h2>Загрузка данных</h2>
+  <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Ссылка на Google Таблицу</label>
+  <input type="url" id="desc-url" placeholder="https://docs.google.com/spreadsheets/d/..."/>
+  <button class="btn btn-soft" onclick="loadDescTable()">Загрузить таблицу</button>
+  <div id="desc-load-msg"></div>
+  <div id="desc-col-section" class="hidden" style="margin-top:12px">
+    <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:4px">Выберите переменную</label>
+    <select id="desc-col-select"></select>
+    <div id="desc-col-info" class="msg msg-info hidden"></div>
+    <button class="btn" onclick="goToDescSettings()">Далее →</button>
+  </div>
+  <button class="btn btn-back" style="margin-top:8px" onclick="showScreen('screen-home')">← Назад</button>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 3: Настройки (описательная)
+     ══════════════════════════════════════════ -->
+<div class="screen" id="screen-desc-settings">
+  <div class="screen-label">Описательная статистика — шаг 2</div>
+  <h2>Настройки анализа</h2>
+
+  <div class="section-title">Гипотеза исследования</div>
+  <div class="edu-box">
+    <strong>Что такое гипотеза?</strong>
+    Предположение, которое вы проверяете с помощью данных. Сформулируй до начала анализа.
+  </div>
+  <textarea id="hypothesis" placeholder="Например: предполагается, что..."></textarea>
+
+  <div class="section-title">Шкала измерения</div>
+  <div class="scale-grid">
+    <button class="scale-btn" onclick="selectScale('nominal',this)"><strong>Номинальная</strong><span>Категории без порядка: пол, партия</span></button>
+    <button class="scale-btn" onclick="selectScale('ordinal',this)"><strong>Порядковая</strong><span>Категории с порядком: ранги, оценки</span></button>
+    <button class="scale-btn" onclick="selectScale('interval',this)"><strong>Интервальная</strong><span>Равные интервалы, нет нуля: °C</span></button>
+    <button class="scale-btn" onclick="selectScale('absolute',this)"><strong>Абсолютная (отношений)</strong><span>Абсолютный ноль: возраст, рост</span></button>
+  </div>
+
+  <div id="stat-options" class="hidden">
+    <div id="datatype-section" class="hidden">
+      <div class="section-title">Тип данных</div>
+      <div class="checks" style="margin-bottom:12px">
+        <label class="check-item"><input type="radio" name="datatype" value="continuous" onchange="dataType=this.value;if(lastStats){renderStats(lastStats);updateChart();}"> Непрерывные</label>
+        <label class="check-item"><input type="radio" name="datatype" value="discrete" onchange="dataType=this.value;if(lastStats){renderStats(lastStats);updateChart();}"> Дискретные</label>
+      </div>
+      <div class="checks-title">Расчёт интервалов</div>
+      <div class="checks" style="grid-template-columns:1fr;margin-bottom:6px">
+        <label class="check-item"><input type="checkbox" id="chk-sturges" onchange="if(lastStats)renderStats(lastStats)"> Рассчитать k и h (Стёрджесс)</label>
+      </div>
+      <div class="checks-title">Округление шага h</div>
+      <div class="checks" style="margin-bottom:12px;grid-template-columns:1fr 1fr 1fr 1fr">
+        <label class="check-item"><input type="radio" name="hrounding" value="none" checked onchange="if(lastStats){renderStats(lastStats);updateChart();}"> Нет</label>
+        <label class="check-item"><input type="radio" name="hrounding" value="int" onchange="if(lastStats){renderStats(lastStats);updateChart();}"> Целое</label>
+        <label class="check-item"><input type="radio" name="hrounding" value="tenth" onchange="if(lastStats){renderStats(lastStats);updateChart();}"> Десятая</label>
+        <label class="check-item"><input type="radio" name="hrounding" value="hundredth" onchange="if(lastStats){renderStats(lastStats);updateChart();}"> Сотая</label>
+      </div>
+    </div>
+    <div class="section-title">Показатели</div>
+    <div class="checks" id="stat-checks"></div>
+    <div id="norm-options" class="hidden">
+      <div class="checks-title">Проверка нормальности</div>
+      <div class="checks">
+        <label class="check-item"><input type="checkbox" id="chk-sw" checked> Шапиро–Уилк</label>
+        <label class="check-item"><input type="checkbox" id="chk-ks" checked> Колмогоров–Смирнов</label>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn" id="calc-btn" onclick="runStats()" disabled>Рассчитать</button>
+  <button class="btn btn-back" style="margin-top:8px" onclick="showScreen('screen-desc-load')">← Назад</button>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 4: Результаты (описательная)
+     ══════════════════════════════════════════ -->
+<div class="screen" id="screen-desc-results">
+  <div class="screen-label">Описательная статистика — результаты</div>
+  <h2 id="res-title"></h2>
+  <div id="res-meta" class="msg msg-info" style="margin-bottom:14px"></div>
+
+  <!-- Метаданные таблицы -->
+  <div style="margin-bottom:12px">
+    <div class="table-meta-row">
+      <div><label class="table-meta-label">Номер таблицы</label><input type="text" id="tableNum" class="table-meta-input" placeholder="Таблица 1"/></div>
+      <div><label class="table-meta-label">Название таблицы</label><input type="text" id="tableTitle" class="table-meta-input" placeholder="Описательная статистика..."/></div>
+    </div>
+    <label class="table-meta-label">Примечание к таблице</label>
+    <input type="text" id="tableNote" class="table-meta-input" placeholder="Источник: ..."/>
+  </div>
+
+  <div id="stats-grid"></div>
+  <div id="sturges-block" class="edu-box hidden" style="margin-bottom:14px"></div>
+
+  <!-- Частотная таблица -->
+  <div id="freq-section" class="hidden">
+    <div class="section-title">Частотная таблица</div>
+    <div class="freq-wrap">
+      <table class="freq-table">
+        <thead><tr><th>Значение</th><th>Количество</th><th>%</th></tr></thead>
+        <tbody id="freq-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- График -->
+  <div class="section-title">Диаграмма</div>
+  <div class="chart-type-grid" id="chart-type-grid"></div>
+  <div id="scatter-y-selector" class="hidden" style="margin-bottom:10px">
+    <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Второй показатель (ось Y)</label>
+    <select id="chart-scatter-col-y" onchange="updateChart()" style="margin-bottom:0;font-size:14px;padding:9px 12px"></select>
+  </div>
+  <div class="chart-wrap">
+    <div class="chart-canvas-wrap"><canvas id="myChart"></canvas></div>
+    <div style="margin-top:10px">
+      <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Подпись рисунка</label>
+      <input type="text" id="chartTitle" placeholder="введите подпись полностью" style="margin-bottom:6px;font-size:14px;padding:9px 12px"/>
+    </div>
+    <div class="axis-inputs">
+      <div><label>Подпись оси X</label><input type="text" id="xLabel" placeholder="Значение" oninput="updateChart()"/></div>
+      <div><label>Подпись оси Y</label><input type="text" id="yLabel" placeholder="Частота" oninput="updateChart()"/></div>
+    </div>
+  </div>
+  <div id="outlier-info" class="hidden"></div>
+  <div id="boxplot-legend" class="hidden"></div>
+
+  <!-- Нормальность -->
+  <div id="norm-section" class="hidden">
+    <div class="section-title">Проверка нормальности</div>
+    <div class="edu-box"><strong>Зачем это нужно?</strong> Многие критерии требуют нормального распределения.</div>
+    <div id="norm-block"></div>
+  </div>
+
+  <!-- Интерпретация -->
+  <div class="section-title" style="margin-top:14px">Интерпретация результатов</div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">1</span><h3 class="interp-block-title">Анализ данных</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Объём выборки, пропуски</li><li>Среднее, медиана, мода</li><li>Разброс: SD и диапазон</li><li>Форма распределения</li><li>Выбросы</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«Выборка включает N наблюдений...»</li><li>«Среднее составляет X, медиана — Y...»</li><li>«SD равно X при диапазоне A–B...»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>Выборка включает 47 наблюдений без пропусков. Среднее 318,4, медиана 302, мода 280 — расхождение указывает на асимметрию. SD = 89,6, диапазон 180–541. На гистограмме виден правый хвост.</p></div>
+    <textarea id="student-analysis" rows="5" placeholder="Опишите выборку, показатели центральной тенденции, разброс и форму распределения." style="margin-top:10px"></textarea>
+  </div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">2</span><h3 class="interp-block-title">Статистический вывод</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Среднее vs медиана: что говорит расхождение?</li><li>Коэффициент вариации: однородность</li><li>Результат критерия нормальности</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«CV X% свидетельствует о...»</li><li>«Критерий ШУ (W=X, p=Y) ...»</li><li>«Предпочтительна медиана, поскольку...»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>CV = 28% — выборка неоднородна. Критерий Шапиро–Уилка (W=0,94, p=0,03) отвергает нормальность. Медиана точнее отражает типичное значение.</p></div>
+    <textarea id="student-conclusion" rows="5" placeholder="Оцените однородность, сформулируйте вывод о нормальности." style="margin-top:10px"></textarea>
+  </div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">3</span><h3 class="interp-block-title">Содержательная интерпретация</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Свяжите показатели с предметом</li><li>Объясните разброс или асимметрию</li><li>Итоговый вывод о явлении</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«Результаты свидетельствуют о том, что...»</li><li>«Значительный разброс объясняется...»</li><li>«Таким образом, в рассматриваемый период...»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>Данные описывают поселения губернии в 1897 г. Один-два крупных центра и россыпь мелких посадов порождают правый хвост. Урбанизация носила очаговый характер.</p></div>
+    <textarea id="student-interpretation" rows="5" placeholder="Объясните результаты применительно к предмету исследования." style="margin-top:10px"></textarea>
+  </div>
+
+  <div class="actions">
+    <button class="btn btn-green" onclick="addToSession('descriptive')">Добавить к документу</button>
+    <button class="btn btn-soft" onclick="showScreen('screen-home')">← Новый анализ</button>
+  </div>
+  <div id="desc-add-msg" style="margin-top:8px"></div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 5: Выбор индуктивного метода
+     ══════════════════════════════════════════ -->
+<div class="screen" id="screen-ind-choice">
+  <div class="screen-label">Индуктивная статистика</div>
+  <h2>Выберите метод</h2>
+  <div class="big-btn-grid">
+    <button class="big-btn" onclick="showScreen('screen-corr')">
+      <strong>Корреляционный анализ</strong>
+      <span>Связь между двумя числовыми переменными</span>
+    </button>
+    <button class="big-btn" onclick="showScreen('screen-gc')">
+      <strong>Сравнение групп</strong>
+      <span>t-критерий, Манн–Уитни, ANOVA, Краскел–Уоллис, χ²</span>
+    </button>
+  </div>
+  <button class="btn btn-back" onclick="showScreen('screen-home')">← Назад</button>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 6: Корреляционный анализ
+     ══════════════════════════════════════════ -->
+<div class="screen" id="screen-corr">
+  <div class="screen-label">Корреляционный анализ</div>
+  <h2>Корреляция</h2>
+
+  <!-- Загрузка таблицы для корреляции -->
+  <div class="section-title">Таблица данных</div>
+  <div id="corr-use-desc" class="hidden">
+    <div class="msg msg-ok" style="margin-bottom:8px">Используется загруженная таблица: <span id="corr-use-desc-name"></span></div>
+    <button class="btn-soft btn-sm" onclick="toggleCorrTableInput()" style="margin-bottom:10px">Загрузить другую таблицу</button>
+  </div>
+  <div id="corr-table-input">
+    <input type="url" id="corr-url" placeholder="Ссылка на Google Таблицу"/>
+    <button class="btn btn-soft btn-sm" onclick="loadCorrTable()" style="margin-bottom:10px">Загрузить</button>
+  </div>
+  <div id="corr-load-msg"></div>
+
+  <div id="corr-selectors" class="hidden" style="margin-top:10px">
+    <div class="pearson-warning">
+      <strong>⚠ r-Пирсона работает только при трёх условиях</strong>
+      Рассчитайте — и проверьте каждое условие в блоках ниже.
+      <button class="btn-soft btn-sm" type="button" onclick="togglePearsonConditions(this)" style="margin-top:6px;display:block">Подробнее ▾</button>
+      <ol class="pearson-conditions hidden" id="pearson-conditions-list">
+        <li><b>① Нет выбросов</b> — боксплот. Выбросы искажают r.</li>
+        <li><b>② Линейная связь</b> — диаграмма рассеяния. Облако = эллипс?</li>
+        <li><b>③ Нормальное распределение</b> — КС или Шапиро–Уилка.</li>
+      </ol>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Показатель X</label><select id="corr-col-x" style="margin-bottom:0"></select></div>
+      <div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Показатель Y</label><select id="corr-col-y" style="margin-bottom:0"></select></div>
+    </div>
+    <button class="btn btn-soft btn-sm" onclick="runCorrelation()" style="margin-bottom:10px">Рассчитать корреляцию</button>
+    <div id="corr-msg"></div>
+    <div id="corr-results" class="hidden">
+      <div class="corr-check-block">
+        <div class="corr-check-title">① Выбросы</div>
+        <div class="corr-check-body"><div class="mini-bp-row" id="corr-boxplots-host"></div><div class="corr-check-hint">Есть точки за усами? → предпочтителен Спирмен.</div></div>
+      </div>
+      <div class="corr-check-block">
+        <div class="corr-check-title">② Линейность</div>
+        <div class="corr-check-body"><div class="scatter-wrap"><canvas id="scatter-chart"></canvas></div><div class="corr-check-hint">Облако похоже на эллипс? Дуга или S-кривая → Пирсон неприменим.</div></div>
+      </div>
+      <div class="corr-check-block">
+        <div class="corr-check-title">③ Нормальность</div>
+        <div class="corr-check-body"><div class="corr-normality-grid" id="corr-normality-host"></div></div>
+      </div>
+      <div class="corr-check-block">
+        <div class="corr-check-title">Выберите коэффициент</div>
+        <div class="corr-check-body">
+          <div class="checks" style="grid-template-columns:1fr 1fr;margin-bottom:0">
+            <label class="check-item"><input type="radio" name="corrcoeff" value="pearson" onchange="renderCorrResult()"> r-Пирсона</label>
+            <label class="check-item"><input type="radio" name="corrcoeff" value="spearman" onchange="renderCorrResult()"> r-Спирмена</label>
+          </div>
+        </div>
+      </div>
+      <div id="corr-results-host"></div>
+    </div>
+  </div>
+
+  <!-- Интерпретация -->
+  <div class="section-title" style="margin-top:14px">Интерпретация результатов</div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">1</span><h3 class="interp-block-title">Анализ данных</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Названия переменных и N</li><li>Наличие выбросов</li><li>Результат проверки нормальности</li><li>Обоснование выбора коэффициента</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«Анализируется связь между X и Y; N = ...»</li><li>«Распределение X нормальное / не нормальное (ШУ: W=..., p=...)»</li><li>«Выбросов нет / обнаружено N выбросов»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>Анализируется связь между возрастом депутатов и числом лет в политике (N = 518). Критерий Шапиро–Уилка показал нормальное распределение для обеих переменных. Выбросов не обнаружено. Выбран r-Пирсона как соответствующий всем трём условиям.</p></div>
+    <textarea id="corr-student-analysis" rows="4" placeholder="Опишите переменные, нормальность, выбросы и обоснуйте выбор коэффициента." style="margin-top:10px"></textarea>
+  </div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">2</span><h3 class="interp-block-title">Статистический вывод</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Коэффициент и его значение</li><li>p-значение и уровень значимости</li><li>Направление и сила связи</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«r = X (p = Y) — связь значима / не значима»</li><li>«Связь положительная/отрицательная, слабая/умеренная/сильная»</li><li>«Выбран r-Спирмена ввиду ненормального распределения»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>r-Пирсона = 0,54 (p &lt; 0,001): связь положительная, значимая, умеренная. С увеличением возраста число лет в политике возрастает, что статистически подтверждено.</p></div>
+    <textarea id="corr-student-conclusion" rows="4" placeholder="Укажите значение коэффициента, p и сформулируйте вывод о значимости и характере связи." style="margin-top:10px"></textarea>
+  </div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">3</span><h3 class="interp-block-title">Содержательная интерпретация</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Что означает найденная связь</li><li>Возможные объяснения</li><li>Итоговый вывод о явлении</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«Полученные данные свидетельствуют о том, что...»</li><li>«Связь может объясняться тем, что...»</li><li>«Таким образом, в рассматриваемый период...»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>Умеренная положительная связь между возрастом и политическим стажем отражает закономерность: думская карьера, как правило, начиналась не в молодости. Это согласуется с длительным путём к выдвижению через губернские структуры.</p></div>
+    <textarea id="corr-student-interpretation" rows="4" placeholder="Объясните результаты применительно к предмету исследования." style="margin-top:10px"></textarea>
+  </div>
+
+  <div class="actions" style="margin-top:14px">
+    <button class="btn btn-green" onclick="addToSession('correlation')">Добавить к документу</button>
+    <button class="btn btn-soft" onclick="showScreen('screen-ind-choice')">← Назад</button>
+  </div>
+  <div id="corr-add-msg" style="margin-top:8px"></div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     Экран 7: Сравнение групп
+     ══════════════════════════════════════════ -->
+<div class="screen" id="screen-gc">
+  <div class="screen-label">Сравнение групп</div>
+  <h2>Сравнение групп</h2>
+
+  <div class="checks-title">Источник данных</div>
+  <div class="checks" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+    <label class="check-item"><input type="radio" name="gcsource" value="one" checked onchange="switchGCSource('one')"> Одна таблица</label>
+    <label class="check-item"><input type="radio" name="gcsource" value="two" onchange="switchGCSource('two')"> Две таблицы</label>
+  </div>
+
+  <!-- Одна таблица -->
+  <div id="gc-one-table">
+    <div class="edu-box" style="margin-bottom:10px"><b>Группирующая переменная</b> делит выборку на группы (партия, регион). <b>Зависимая</b> — числовой показатель. Для χ² обе переменные — категориальные.</div>
+    <div id="gc-one-load-section">
+      <div id="gc-one-use-desc" class="hidden">
+        <div class="msg msg-ok" style="margin-bottom:8px">Используется загруженная таблица: <span id="gc-one-desc-name"></span></div>
+        <button class="btn-soft btn-sm" onclick="toggleGCOneTableInput()" style="margin-bottom:10px">Загрузить другую</button>
+      </div>
+      <div id="gc-one-table-input">
+        <input type="url" id="gc-one-url" placeholder="Ссылка на Google Таблицу"/>
+        <button class="btn btn-soft btn-sm" onclick="loadGCOneTable()" style="margin-bottom:10px">Загрузить</button>
+      </div>
+      <div id="gc-one-load-msg"></div>
+    </div>
+    <div id="gc-one-selectors" class="hidden" style="margin-top:10px">
+      <div class="checks-title">Метод</div>
+      <div class="checks" style="grid-template-columns:1fr;margin-bottom:12px">
+        <label class="check-item"><input type="radio" name="groupmethod" value="ttest" onchange="updateGCVarLabels()"> t-критерий Стьюдента <span style="color:var(--muted);font-size:12px;margin-left:4px">2 группы, нормальное</span></label>
+        <label class="check-item"><input type="radio" name="groupmethod" value="mannwhitney" onchange="updateGCVarLabels()"> Манн–Уитни U <span style="color:var(--muted);font-size:12px;margin-left:4px">2 группы, любое</span></label>
+        <label class="check-item"><input type="radio" name="groupmethod" value="anova" onchange="updateGCVarLabels()"> Однофакторный ANOVA <span style="color:var(--muted);font-size:12px;margin-left:4px">3+ групп, нормальное</span></label>
+        <label class="check-item"><input type="radio" name="groupmethod" value="kruskalwallis" onchange="updateGCVarLabels()"> Краскел–Уоллис <span style="color:var(--muted);font-size:12px;margin-left:4px">3+ групп, любое</span></label>
+        <label class="check-item"><input type="radio" name="groupmethod" value="chisquare" onchange="updateGCVarLabels()"> Хи-квадрат Пирсона <span style="color:var(--muted);font-size:12px;margin-left:4px">категориальные</span></label>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+        <div><label id="gc-label-x" style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Группирующая переменная</label><select id="gc-col-x" style="margin-bottom:0"></select></div>
+        <div><label id="gc-label-y" style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Зависимая переменная</label><select id="gc-col-y" style="margin-bottom:0"></select></div>
+      </div>
+      <button class="btn btn-soft btn-sm" onclick="runGroupComparison()" style="margin-bottom:10px">Рассчитать</button>
+    </div>
+  </div>
+
+  <!-- Две таблицы -->
+  <div id="gc-two-tables" class="hidden">
+    <div class="edu-box" style="margin-bottom:10px">Каждая таблица — отдельная группа (например, I Дума и II Дума). URL оставьте пустым — используется уже загруженная таблица.</div>
+    <div class="checks-title">Метод</div>
+    <div class="checks" style="grid-template-columns:1fr;margin-bottom:12px">
+      <label class="check-item"><input type="radio" name="groupmethod2" value="ttest"> t-критерий Стьюдента</label>
+      <label class="check-item"><input type="radio" name="groupmethod2" value="mannwhitney"> Манн–Уитни U</label>
+      <label class="check-item"><input type="radio" name="groupmethod2" value="anova"> Однофакторный ANOVA</label>
+      <label class="check-item"><input type="radio" name="groupmethod2" value="kruskalwallis"> Краскел–Уоллис</label>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:var(--rsm);padding:12px;margin-bottom:10px;background:var(--card2)">
+      <div class="checks-title" style="margin-bottom:8px">Таблица 1</div>
+      <input type="url" id="gc-url-1" placeholder="URL (пусто = использовать загруженную)"/>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-bottom:6px">
+        <div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Название группы</label><input type="text" id="gc-label-1" placeholder="I Дума" style="margin-bottom:0"/></div>
+        <button class="btn btn-soft btn-sm" onclick="loadGCTable(1)" style="white-space:nowrap">Загрузить</button>
+      </div>
+      <div id="gc-col-wrap-1" class="hidden"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Столбец</label><select id="gc-col-1" style="margin-bottom:0"></select></div>
+      <div id="gc-msg-1" style="margin-top:4px"></div>
+    </div>
+    <div style="border:1px solid var(--border);border-radius:var(--rsm);padding:12px;margin-bottom:10px;background:var(--card2)">
+      <div class="checks-title" style="margin-bottom:8px">Таблица 2</div>
+      <input type="url" id="gc-url-2" placeholder="URL таблицы 2"/>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-bottom:6px">
+        <div><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Название группы</label><input type="text" id="gc-label-2" placeholder="II Дума" style="margin-bottom:0"/></div>
+        <button class="btn btn-soft btn-sm" onclick="loadGCTable(2)" style="white-space:nowrap">Загрузить</button>
+      </div>
+      <div id="gc-col-wrap-2" class="hidden"><label style="font-size:12px;color:var(--muted);display:block;margin-bottom:3px">Столбец</label><select id="gc-col-2" style="margin-bottom:0"></select></div>
+      <div id="gc-msg-2" style="margin-top:4px"></div>
+    </div>
+    <button class="btn btn-soft btn-sm" onclick="runTwoTableComparison()" style="margin-bottom:10px">Рассчитать</button>
+  </div>
+
+  <div id="gc-msg"></div>
+  <div id="gc-results" class="hidden"></div>
+
+  <!-- Интерпретация -->
+  <div class="section-title" style="margin-top:14px">Интерпретация результатов</div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">1</span><h3 class="interp-block-title">Анализ данных</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Сравниваемые группы и N</li><li>Дескриптивные статистики групп (M или Медиана, SD)</li><li>Обоснование выбора метода</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«Сравниваются X групп по признаку Y; N = ...»</li><li>«M₁ = X (SD = Y), M₂ = X (SD = Y)»</li><li>«Выбран Манн–Уитни, поскольку распределение не нормальное»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>Сравнивается возраст депутатов I Думы (N = 448) и II Думы (N = 518). Медианы: 43 и 40 лет соответственно. Поскольку распределение не нормальное (ШУ, p &lt; 0,05), выбран критерий Манна–Уитни.</p></div>
+    <textarea id="gc-student-analysis" rows="4" placeholder="Опишите группы, их размер, дескриптивные статистики и обоснуйте выбор метода." style="margin-top:10px"></textarea>
+  </div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">2</span><h3 class="interp-block-title">Статистический вывод</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Название критерия и значение статистики</li><li>p-значение</li><li>Вывод о значимости различий</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«U = X (p = Y) — различия значимы / не значимы»</li><li>«F = X, df = Y, p = Z»</li><li>«Нулевая гипотеза об отсутствии различий отвергается / не отвергается»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>U = 92 847, z = −3,42, p = 0,001: различия статистически значимы. Нулевая гипотеза об отсутствии различий в возрасте между думами отвергается.</p></div>
+    <textarea id="gc-student-conclusion" rows="4" placeholder="Укажите значение статистики, p и сформулируйте вывод о значимости различий." style="margin-top:10px"></textarea>
+  </div>
+  <div class="interp-block">
+    <div class="interp-block-header"><span class="interp-block-num">3</span><h3 class="interp-block-title">Содержательная интерпретация</h3></div>
+    <div class="interp-guidance">
+      <div><div class="interp-hint-title">Что писать</div>
+        <ol class="interp-list"><li>Что означают найденные различия (или их отсутствие)</li><li>Возможные объяснения</li><li>Итоговый вывод о явлении</li></ol></div>
+      <div><div class="interp-hint-title">Речевые конструкции</div>
+        <ul class="interp-phrases"><li>«Статистически значимые различия свидетельствуют о том, что...»</li><li>«Отсутствие различий может означать...»</li><li>«Таким образом, в рассматриваемый период...»</li></ul></div>
+    </div>
+    <button class="btn-soft btn-sm" type="button" onclick="toggleExample(this)">Показать пример</button>
+    <div class="interp-example hidden"><div class="interp-example-label">Пример</div><p>Снижение медианного возраста во II Думе отражает обновление депутатского корпуса: после первой думской волны к выборам пришло больше молодых активистов, прежде всего из левых партий.</p></div>
+    <textarea id="gc-student-interpretation" rows="4" placeholder="Объясните результаты применительно к предмету исследования." style="margin-top:10px"></textarea>
+  </div>
+
+  <div class="actions" style="margin-top:14px">
+    <button class="btn btn-green" onclick="addToSession('groupComparison')">Добавить к документу</button>
+    <button class="btn btn-soft" onclick="showScreen('screen-ind-choice')">← Назад</button>
+  </div>
+  <div id="gc-add-msg" style="margin-top:8px"></div>
+</div>
+
+</div><!-- /app -->
+
+<script>
+// ── Состояние ──────────────────────────────────────────
+var descSheetData = null;   // таблица для описательной
+var corrSheetData = null;   // таблица для корреляции
+var gcOneSheetData = null;  // таблица для сравнения (1 таблица)
+var gcSheetData = {1:null, 2:null}; // две таблицы для сравнения
+
+var colIdx = -1, scale = null, lastStats = null;
+var chart = null, chartType = 'histogram', dataType = 'continuous';
+var scatterChart = null, lastCorrResult = null, lastGCResult = null;
+var sessionResults = [];
+
+// ── Навигация ──────────────────────────────────────────
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function updateDocBar() {
+  var bar = document.getElementById('doc-bar');
+  var info = document.getElementById('doc-bar-info');
+  if (sessionResults.length > 0) {
+    bar.classList.add('visible');
+    var names = sessionResults.map(function(r) {
+      if (r.type === 'descriptive') return 'Описательная (' + r.stats.colName + ')';
+      if (r.type === 'correlation') return 'Корреляция';
+      if (r.type === 'groupComparison') return 'Сравнение групп';
+      return '';
+    });
+    info.innerHTML = 'В документе: <b>' + sessionResults.length + '</b> анализов <span style="font-size:11px">' + names.join(', ') + '</span>';
+  } else {
+    bar.classList.remove('visible');
+    info.innerHTML = 'В документе: <span id="doc-count">0</span> анализов';
+  }
+}
+
+// ── Экран home ─────────────────────────────────────────
+function startDescriptive() {
+  // Если таблица уже загружена — сразу предлагаем выбрать столбец
+  if (descSheetData) {
+    showScreen('screen-desc-load');
+    document.getElementById('desc-col-section').classList.remove('hidden');
+  } else {
+    showScreen('screen-desc-load');
+  }
+}
+
+// ── Загрузка таблицы (описательная) ──────────────────
+function loadDescTable() {
+  var url = document.getElementById('desc-url').value.trim();
+  if (!url) { showMsg('desc-load-msg','error','Вставь ссылку на таблицу.'); return; }
+  showMsg('desc-load-msg','info','Загружаю...');
+  google.script.run
+    .withSuccessHandler(function(r) {
+      if (!r.ok) { showMsg('desc-load-msg','error',r.error); return; }
+      descSheetData = r;
+      showMsg('desc-load-msg','ok','Загружено: строк ' + r.rowCount + ', столбцов ' + r.columns.length + '.');
+      var sel = document.getElementById('desc-col-select');
+      sel.innerHTML = r.columns.map(function(c,i){return'<option value="'+i+'">'+c+'</option>';}).join('');
+      document.getElementById('desc-col-section').classList.remove('hidden');
+      // Предзаполняем для корреляции и сравнения групп
+      populateCorrSelectors(r.columns);
+      populateGCOneSelectors(r.columns);
+      updateCorrUseDesc(r.columns[0] || '');
+      updateGCOneUseDesc(r.columns[0] || '');
+    })
+    .withFailureHandler(function(e) { showMsg('desc-load-msg','error',e.message); })
+    .getSheetData(url);
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('desc-col-select').addEventListener('change', function() {
+    var i = parseInt(this.value);
+    if (isNaN(i) || !descSheetData) return;
+    var vals = descSheetData.data.map(function(r){return r[i]||'';}).filter(function(v){return v.trim();});
+    var nums = vals.filter(function(v){return !isNaN(parseFloat(v.replace(',','.')));});
+    var info = document.getElementById('desc-col-info');
+    info.classList.remove('hidden');
+    info.textContent = 'Значений: ' + vals.length + ', числовых: ' + nums.length + ', пропущено: ' + (descSheetData.rowCount - vals.length) + '.';
+  });
+});
+
+function goToDescSettings() {
+  var i = parseInt(document.getElementById('desc-col-select').value);
+  if (isNaN(i)) return;
+  colIdx = i;
+  showScreen('screen-desc-settings');
+}
+
+// ── Настройки (описательная) ──────────────────────────
+var statDefs = {
+  nominal:  [{id:'mode',label:'Мода'},{id:'freq',label:'Частоты (%)'}],
+  ordinal:  [{id:'mode',label:'Мода'},{id:'freq',label:'Частоты (%)'},{id:'median',label:'Медиана'},{id:'minmax',label:'Мин / Макс'}],
+  interval: [{id:'mode',label:'Мода'},{id:'freq',label:'Частоты (%)'},{id:'median',label:'Медиана'},{id:'mean',label:'Среднее (M)'},{id:'sd',label:'SD'},{id:'variance',label:'Дисперсия'},{id:'minmax',label:'Мин / Макс'},{id:'range',label:'Размах'},{id:'quartiles',label:'Q1, Q3, IQR'}],
+  absolute: [{id:'mode',label:'Мода'},{id:'freq',label:'Частоты (%)'},{id:'median',label:'Медиана'},{id:'mean',label:'Среднее (M)'},{id:'sd',label:'SD'},{id:'variance',label:'Дисперсия'},{id:'minmax',label:'Мин / Макс'},{id:'range',label:'Размах'},{id:'quartiles',label:'Q1, Q3, IQR'}]
+};
+
+function selectScale(s, btn) {
+  scale = s;
+  document.querySelectorAll('.scale-btn').forEach(function(b){b.classList.remove('selected');});
+  btn.classList.add('selected');
+  var cont = document.getElementById('stat-checks'); cont.innerHTML = '';
+  (statDefs[s]||[]).forEach(function(d){
+    var lbl = document.createElement('label'); lbl.className='check-item';
+    lbl.innerHTML = '<input type="checkbox" id="chk-'+d.id+'" checked> '+d.label;
+    cont.appendChild(lbl);
+  });
+  document.getElementById('norm-options').classList.toggle('hidden', s!=='interval'&&s!=='absolute');
+  var dt = document.getElementById('datatype-section');
+  if (dt) dt.classList.toggle('hidden', s!=='interval'&&s!=='absolute');
+  document.getElementById('stat-options').classList.remove('hidden');
+  document.getElementById('calc-btn').disabled = false;
+  dataType = 'continuous';
+  document.querySelectorAll('input[name="datatype"]').forEach(function(r){r.checked=false;});
+  var nr = document.querySelector('input[name="hrounding"][value="none"]');
+  if (nr) nr.checked = true;
+}
+
+function getSelected() {
+  var obj = {};
+  ['mode','freq','median','minmax','range','mean','sd','variance','quartiles'].forEach(function(id){
+    var el = document.getElementById('chk-'+id); obj[id] = el ? el.checked : false;
+  });
+  obj.normSW = document.getElementById('chk-sw') ? document.getElementById('chk-sw').checked : false;
+  obj.normKS = document.getElementById('chk-ks') ? document.getElementById('chk-ks').checked : false;
+  return obj;
+}
+
+function runStats() {
+  if (!scale || colIdx < 0) return;
+  document.getElementById('calc-btn').disabled = true;
+  document.getElementById('calc-btn').textContent = 'Считаю...';
+  google.script.run
+    .withSuccessHandler(onStatsReady)
+    .withFailureHandler(function(e) {
+      document.getElementById('calc-btn').disabled = false;
+      document.getElementById('calc-btn').textContent = 'Рассчитать';
+      alert('Ошибка: ' + e.message);
+    })
+    .calculateStats(descSheetData, colIdx, scale, getSelected());
+}
+
+function onStatsReady(stats) {
+  if (!stats.ok) { alert('Ошибка: '+stats.error); document.getElementById('calc-btn').disabled=false; document.getElementById('calc-btn').textContent='Рассчитать'; return; }
+  lastStats = stats;
+  document.getElementById('calc-btn').disabled = false;
+  document.getElementById('calc-btn').textContent = 'Рассчитать';
+  var scaleN = {nominal:'номинальная',ordinal:'порядковая',interval:'интервальная',absolute:'абсолютная'};
+  document.getElementById('res-title').textContent = stats.colName;
+  document.getElementById('res-meta').textContent = 'Шкала: '+(scaleN[stats.scale]||stats.scale)+' · N = '+stats.n+(stats.missing>0?' · Пропущено: '+stats.missing:'');
+  renderStats(stats);
+  renderFreqTable(stats);
+  buildChartTypeButtons(stats);
+  renderNormality(stats);
+  // Обновить scatter для корреляции в блоке диаграмм
+  var sy = document.getElementById('chart-scatter-col-y');
+  if (sy && descSheetData) {
+    sy.innerHTML = descSheetData.columns.map(function(c,i){return'<option value="'+i+'">'+c+'</option>';}).join('');
+    if (descSheetData.columns.length > 1) sy.value = '1';
+  }
+  showScreen('screen-desc-results');
+}
+
+// ── Вспомогательная: уменьшить canvas и вернуть JPEG base64 ──
+function canvasToSmallJpeg(canvas) {
+  if (!canvas) return null;
+  var maxW = 420;
+  var scale = Math.min(1, maxW / canvas.width);
+  var tmp = document.createElement('canvas');
+  tmp.width  = Math.round(canvas.width  * scale);
+  tmp.height = Math.round(canvas.height * scale);
+  tmp.getContext('2d').drawImage(canvas, 0, 0, tmp.width, tmp.height);
+  return tmp.toDataURL('image/jpeg', 0.72).replace('data:image/jpeg;base64,', '');
+}
+
+// ── Добавление к сессии ───────────────────────────────
+function addToSession(type) {
+  if (type === 'descriptive') {
+    if (!lastStats) { showMsg('desc-add-msg','error','Сначала рассчитайте статистику.'); return; }
+    var canvas = document.getElementById('myChart');
+    sessionResults.push({
+      type: 'descriptive',
+      stats: lastStats,
+      chartBase64: canvasToSmallJpeg(canvas),
+      xLabel: document.getElementById('xLabel').value || '',
+      yLabel: document.getElementById('yLabel').value || '',
+      chartTitle: document.getElementById('chartTitle').value || '',
+      tableNum: document.getElementById('tableNum').value || '',
+      tableTitle: document.getElementById('tableTitle').value || '',
+      tableNote: document.getElementById('tableNote').value || '',
+      hypothesis: document.getElementById('hypothesis').value || '',
+      studentAnalysis: document.getElementById('student-analysis').value || '',
+      studentConclusion: document.getElementById('student-conclusion').value || '',
+      studentInterpretation: document.getElementById('student-interpretation').value || ''
+    });
+    updateDocBar();
+    showMsg('desc-add-msg','ok','Добавлено к документу. Всего анализов: ' + sessionResults.length + '.');
+  } else if (type === 'correlation') {
+    if (!lastCorrResult) { showMsg('corr-add-msg','error','Сначала рассчитайте корреляцию.'); return; }
+    var sel = document.querySelector('input[name="corrcoeff"]:checked');
+    if (!sel) { showMsg('corr-add-msg','error','Выберите коэффициент (r-Пирсона или r-Спирмена).'); return; }
+    sessionResults.push({
+      type: 'correlation',
+      selectedCoeff: sel.value,
+      n: lastCorrResult.n,
+      labelX: lastCorrResult.labelX,
+      labelY: lastCorrResult.labelY,
+      r: lastCorrResult.r,
+      pPearson: lastCorrResult.pPearson,
+      rho: lastCorrResult.rho,
+      pSpearman: lastCorrResult.pSpearman,
+      studentAnalysis: document.getElementById('corr-student-analysis').value || '',
+      studentConclusion: document.getElementById('corr-student-conclusion').value || '',
+      studentInterpretation: document.getElementById('corr-student-interpretation').value || ''
+    });
+    updateDocBar();
+    showMsg('corr-add-msg','ok','Добавлено к документу. Всего анализов: ' + sessionResults.length + '.');
+  } else if (type === 'groupComparison') {
+    if (!lastGCResult) { showMsg('gc-add-msg','error','Сначала рассчитайте сравнение групп.'); return; }
+    sessionResults.push({
+      type: 'groupComparison',
+      gcResult: lastGCResult,
+      studentAnalysis: document.getElementById('gc-student-analysis').value || '',
+      studentConclusion: document.getElementById('gc-student-conclusion').value || '',
+      studentInterpretation: document.getElementById('gc-student-interpretation').value || ''
+    });
+    updateDocBar();
+    showMsg('gc-add-msg','ok','Добавлено к документу. Всего анализов: ' + sessionResults.length + '.');
+  }
+}
+
+// ── Сохранение документа ─────────────────────────────
+function saveAllToDoc() {
+  if (sessionResults.length === 0) { alert('Нет данных для сохранения. Добавьте хотя бы один анализ.'); return; }
+  var surname = document.getElementById('studentSurname').value || '';
+  document.getElementById('doc-bar-info').innerHTML = 'Создаю документ...';
+  document.getElementById('doc-save-btn').disabled = true;
+  google.script.run
+    .withSuccessHandler(function(r) {
+      document.getElementById('doc-save-btn').disabled = false;
+      updateDocBar();
+      if (!r.ok) { alert('Ошибка: ' + r.error); return; }
+      var msg = r.warning ? '⚠ ' + r.warning + ' ' : '';
+      msg += '<a href="'+r.viewUrl+'" target="_blank">Открыть в Google Docs</a> · <a href="'+r.exportUrl+'" target="_blank">Скачать .docx</a>';
+      // Показываем ссылку на домашнем экране
+      document.getElementById('doc-export-area').classList.remove('hidden');
+      document.getElementById('doc-export-msg').innerHTML = '<div class="msg msg-ok">Документ сохранён. ' + msg + '</div>';
+      showScreen('screen-home');
+    })
+    .withFailureHandler(function(e) {
+      document.getElementById('doc-save-btn').disabled = false;
+      updateDocBar();
+      alert('Ошибка: ' + e.message);
+    })
+    .exportAllToDoc(surname, sessionResults);
+}
+
+// ── Статистика: рендер ────────────────────────────────
+function renderStats(stats) {
+  var rows = [];
+  rows.push({label:'N (объём выборки)',value:stats.n});
+  if(stats.missing>0)rows.push({label:'Пропущено',value:stats.missing});
+  if(stats.selected.mode&&stats.mode)rows.push({label:'Мода',value:stats.mode.join(', ')});
+  if(stats.selected.median&&stats.median!==undefined)rows.push({label:'Медиана',value:stats.median});
+  if(stats.selected.mean&&stats.mean!==undefined)rows.push({label:'Среднее (M)',value:stats.mean});
+  if(stats.selected.sd&&stats.sd!==undefined){
+    rows.push({label:'Стандартное отклонение (SD)',value:stats.sd});
+    if(stats.mean&&stats.mean!==0)rows.push({label:'Коэффициент вариации (CV)',value:(Math.abs(stats.sd/stats.mean)*100).toFixed(2)+'%'});
+  }
+  if(stats.selected.variance&&stats.variance!==undefined)rows.push({label:'Дисперсия (σ²)',value:stats.variance});
+  if(stats.selected.minmax&&stats.min!==undefined){rows.push({label:'Минимум',value:stats.min});rows.push({label:'Максимум',value:stats.max});}
+  if(stats.selected.range&&stats.range!==undefined)rows.push({label:'Размах',value:stats.range});
+  if(stats.selected.quartiles&&stats.q1!==undefined){rows.push({label:'Q1',value:stats.q1});rows.push({label:'Q3',value:stats.q3});rows.push({label:'IQR',value:stats.iqr});}
+  var html='<table class="stats-table"><thead><tr><th>Показатель</th><th>Значение</th></tr></thead><tbody>';
+  rows.forEach(function(r){html+='<tr><td>'+r.label+'</td><td>'+r.value+'</td></tr>';});
+  html+='</tbody></table>';
+  document.getElementById('stats-grid').innerHTML=html;
+
+  var sb=document.getElementById('sturges-block');
+  if(sb){
+    var chkS=document.getElementById('chk-sturges');
+    if(chkS&&chkS.checked&&stats.range!==undefined){
+      var kRaw=1+3.322*Math.log10(stats.n);var k=Math.ceil(kRaw);
+      var hRaw=Math.round(stats.range/k*10000)/10000;var h=applyHRounding(stats.range/k);
+      var rl='';if(h!==hRaw){var el=document.querySelector('input[name="hrounding"]:checked');rl='<div style="margin-top:4px">h (округл.) = <b>'+h+'</b></div>';}
+      var ab=Math.max(1,Math.ceil(stats.range/h));
+      var bn=ab!==k?'<div style="font-size:12px;color:var(--muted)">На гистограмме: <b>'+ab+'</b> интервалов.</div>':'';
+      sb.innerHTML='<strong>Стёрджесс</strong><div>k = '+kRaw.toFixed(3)+' ≈ <b>'+k+'</b></div><div>h = '+hRaw+'</div>'+rl+bn;
+      sb.classList.remove('hidden');
+    } else {sb.classList.add('hidden');}
+  }
+}
+
+function renderFreqTable(stats){
+  var sec=document.getElementById('freq-section');
+  if(!stats.selected.freq||!stats.freqTable||stats.freqTable.length>40){sec.classList.add('hidden');return;}
+  sec.classList.remove('hidden');
+  var tbody=document.getElementById('freq-body');tbody.innerHTML='';
+  stats.freqTable.forEach(function(r){var tr=document.createElement('tr');tr.innerHTML='<td>'+r.value+'</td><td>'+r.count+'</td><td>'+r.pct+'%</td>';tbody.appendChild(tr);});
+}
+
+// ── Диаграммы ─────────────────────────────────────────
+var chartTypes={nominal:['bar','pie'],ordinal:['bar','pie'],interval:['histogram','polygon','boxplot','scatter'],absolute:['histogram','polygon','boxplot','scatter','bar','pie']};
+var chartLabels={histogram:'Гистограмма',polygon:'Полигон частот',bar:'Столбчатая',pie:'Круговая',boxplot:'Боксплот',scatter:'Рассеяние'};
+
+function buildChartTypeButtons(stats){
+  var types=chartTypes[stats.scale]||['bar'];var grid=document.getElementById('chart-type-grid');grid.innerHTML='';chartType=types[0];
+  types.forEach(function(t){
+    var btn=document.createElement('button');btn.className='chart-type-btn'+(t===chartType?' selected':'');btn.textContent=chartLabels[t]||t;
+    btn.onclick=function(){document.querySelectorAll('.chart-type-btn').forEach(function(b){b.classList.remove('selected');});btn.classList.add('selected');chartType=t;var sy=document.getElementById('scatter-y-selector');if(sy)sy.classList.toggle('hidden',t!=='scatter');drawChart(stats,t);};
+    grid.appendChild(btn);
+  });
+  var sy=document.getElementById('scatter-y-selector');if(sy)sy.classList.toggle('hidden',chartType!=='scatter');
+  drawChart(stats,chartType);
+}
+function drawChart(stats,type){
+  if(chart){chart.destroy();chart=null;}
+  var xL=document.getElementById('xLabel').value||'',yL=document.getElementById('yLabel').value||'';
+  if(type!=='boxplot'){var bl=document.getElementById('boxplot-legend');if(bl)bl.classList.add('hidden');var oi=document.getElementById('outlier-info');if(oi)oi.classList.add('hidden');}
+  if(type==='boxplot'){drawBoxplot(stats,xL,yL);return;}if(type==='histogram'){drawHistogram(stats,xL,yL);return;}
+  if(type==='polygon'){drawPolygon(stats,xL,yL);return;}if(type==='scatter'){drawChartScatter(stats,xL,yL);return;}
+  if(type==='pie'){drawPie(stats);return;}drawBar(stats,xL,yL);
+}
+function updateChart(){if(lastStats)drawChart(lastStats,chartType);}
+function applyHRounding(hRaw){
+  if(dataType==='discrete')return Math.max(1,Math.ceil(hRaw));
+  var el=document.querySelector('input[name="hrounding"]:checked');var r=el?el.value:'none';
+  if(r==='int')return Math.max(1,Math.ceil(hRaw));if(r==='tenth')return Math.ceil(hRaw*10)/10;
+  if(r==='hundredth')return Math.ceil(hRaw*100)/100;return Math.round(hRaw*10000)/10000;
+}
+function drawHistogram(stats,xL,yL){
+  var vals=stats.sortedValues,n=vals.length,minV=vals[0],maxV=vals[n-1],range=maxV-minV||1;
+  var isD=dataType==='discrete',kS=Math.max(3,Math.ceil(1+3.322*Math.log10(n)));
+  var h=applyHRounding(range/kS),k=Math.max(1,Math.ceil(range/h)),bins=[];
+  for(var i=0;i<k;i++)bins.push({lo:minV+i*h,hi:minV+(i+1)*h,cnt:0});
+  vals.forEach(function(v){var idx=Math.min(k-1,Math.floor((v-minV)/h));if(idx>=0)bins[idx].cnt++;});
+  while(bins.length>1&&bins[bins.length-1].cnt===0)bins.pop();
+  var labels=bins.map(function(b){return isD?b.lo+'–'+(b.hi-1):(+b.lo.toFixed(2))+'–'+(+b.hi.toFixed(2));});
+  chart=new Chart(document.getElementById('myChart'),{type:'bar',data:{labels:labels,datasets:[{label:yL||'Частота',data:bins.map(function(b){return b.cnt;}),backgroundColor:'rgba(139,69,19,.6)',borderColor:'rgba(139,69,19,.9)',borderWidth:1,barPercentage:1.0,categoryPercentage:1.0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:!!xL,text:xL},ticks:{maxRotation:45},grid:{display:false}},y:{title:{display:!!yL,text:yL},beginAtZero:true,ticks:{precision:0}}}}});
+}
+function drawPolygon(stats,xL,yL){
+  var vals=stats.sortedValues,n=vals.length,minV=vals[0],maxV=vals[n-1],range=maxV-minV||1;
+  var kS=Math.max(3,Math.ceil(1+3.322*Math.log10(n))),h=applyHRounding(range/kS),k=Math.max(1,Math.ceil(range/h)),bins=[];
+  for(var i=0;i<k;i++)bins.push({lo:minV+i*h,hi:minV+(i+1)*h,cnt:0});
+  vals.forEach(function(v){var idx=Math.min(k-1,Math.floor((v-minV)/h));if(idx>=0)bins[idx].cnt++;});
+  while(bins.length>1&&bins[bins.length-1].cnt===0)bins.pop();
+  var mp=bins.map(function(b){return +((b.lo+b.hi)/2).toFixed(4);}),data=bins.map(function(b){return b.cnt;});
+  mp.unshift(+(mp[0]-h).toFixed(4));mp.push(+(mp[mp.length-1]+h).toFixed(4));data.unshift(0);data.push(0);
+  chart=new Chart(document.getElementById('myChart'),{type:'line',data:{labels:mp,datasets:[{label:yL||'Частота',data:data,borderColor:'rgba(139,69,19,.9)',backgroundColor:'rgba(139,69,19,.12)',borderWidth:2,pointRadius:4,pointBackgroundColor:'rgba(139,69,19,.9)',fill:true,tension:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:!!xL,text:xL},grid:{display:false}},y:{title:{display:!!yL,text:yL},beginAtZero:true,ticks:{precision:0}}}}});
+}
+function drawBar(stats,xL,yL){
+  chart=new Chart(document.getElementById('myChart'),{type:'bar',data:{labels:stats.freqTable.map(function(r){return String(r.value);}),datasets:[{label:yL||'Количество',data:stats.freqTable.map(function(r){return r.count;}),backgroundColor:'rgba(139,69,19,.6)',borderColor:'rgba(139,69,19,.9)',borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:!!xL,text:xL}},y:{title:{display:!!yL,text:yL},beginAtZero:true,ticks:{precision:0}}}}});
+}
+function drawPie(stats){
+  var colors=['#8b4513','#285a84','#2d6a4f','#a4382d','#8a5d16','#5c4033','#1a5276','#145a32','#7b241c','#6e2f10'];
+  chart=new Chart(document.getElementById('myChart'),{type:'pie',data:{labels:stats.freqTable.map(function(r){return String(r.value);}),datasets:[{data:stats.freqTable.map(function(r){return r.count;}),backgroundColor:colors.slice(0,stats.freqTable.length)}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
+}
+function drawChartScatter(stats,xL,yL){
+  if(!descSheetData)return;var yColEl=document.getElementById('chart-scatter-col-y');if(!yColEl)return;
+  var yi=parseInt(yColEl.value);if(isNaN(yi)||yi===colIdx)return;
+  var pairs=[];descSheetData.data.forEach(function(row){var xv=parseFloat(String(row[colIdx]||'').replace(',','.'));var yv=parseFloat(String(row[yi]||'').replace(',','.'));if(!isNaN(xv)&&!isNaN(yv))pairs.push({x:xv,y:yv});});
+  if(pairs.length<2)return;
+  chart=new Chart(document.getElementById('myChart'),{type:'scatter',data:{datasets:[{label:'',data:pairs,backgroundColor:'rgba(139,69,19,0.55)',borderColor:'#8b4513',pointRadius:4,pointHoverRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:xL||descSheetData.columns[colIdx]||'X',font:{size:11}}},y:{title:{display:true,text:yL||descSheetData.columns[yi]||'Y',font:{size:11}}}}}});
+}
+function drawBoxplot(stats,xL,yL){
+  var vals=stats.sortedValues,q1=stats.q1,q3=stats.q3,iqr=stats.iqr,mL=q1-1.5*iqr,mH=q3+1.5*iqr;
+  var wMin=vals[0],wMax=vals[vals.length-1];
+  for(var i=0;i<vals.length;i++){if(vals[i]>=mL){wMin=vals[i];break;}}
+  for(var j=vals.length-1;j>=0;j--){if(vals[j]<=mH){wMax=vals[j];break;}}
+  chart=new Chart(document.getElementById('myChart'),{type:'boxplot',data:{labels:[stats.colName],datasets:[{label:stats.colName,data:[{min:wMin,max:wMax,q1:q1,median:stats.median,q3:q3,outliers:(stats.outliers||{mild:[]}).mild.map(function(o){return o.value;}),extremeOutliers:(stats.outliers||{extreme:[]}).extreme.map(function(o){return o.value;})}],backgroundColor:'rgba(139,69,19,.2)',borderColor:'rgba(139,69,19,.85)',borderWidth:2,barPercentage:0.5,categoryPercentage:0.5,outlierRadius:6,outlierBackgroundColor:'rgba(138,93,22,.85)',outlierBorderColor:'rgba(138,93,22,1)',extremeOutlierRadius:7,extremeOutlierBackgroundColor:'rgba(164,56,45,.0)',extremeOutlierBorderColor:'rgba(164,56,45,1)',extremeOutlierBorderWidth:2,medianColor:'rgba(139,69,19,1)',whiskerColor:'rgba(139,69,19,.85)',whiskerWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(ctx){var d=ctx.raw;return['Нижний ус: '+d.min,'Q1: '+d.q1,'Медиана: '+d.median,'Q3: '+d.q3,'Верхний ус: '+d.max];}}}},scales:{x:{title:{display:!!xL,text:xL},grid:{display:false}},y:{title:{display:!!yL,text:yL}}}}});
+  renderOutlierInfo(stats);renderBoxplotLegend(stats);
+}
+function renderOutlierInfo(stats){var div=document.getElementById('outlier-info');if(!stats.outliers||(stats.outliers.mild.length===0&&stats.outliers.extreme.length===0)){div.classList.add('hidden');return;}div.classList.remove('hidden');var html='<div class="outlier-list">';if(stats.outliers.mild.length)html+='<div class="outlier-mild">○ Умеренные: '+stats.outliers.mild.map(function(o){return o.value+' (стр.'+o.row+')'}).join(', ')+'</div>';if(stats.outliers.extreme.length)html+='<div class="outlier-extreme">★ Сильные: '+stats.outliers.extreme.map(function(o){return o.value+' (стр.'+o.row+')'}).join(', ')+'</div>';html+='</div>';div.innerHTML=html;}
+function renderBoxplotLegend(stats){var div=document.getElementById('boxplot-legend');if(!div)return;var q1=stats.q1!==undefined?stats.q1:'Q1',q3=stats.q3!==undefined?stats.q3:'Q3',iqr=stats.iqr!==undefined?stats.iqr:'IQR',med=stats.median!==undefined?stats.median:'Медиана',loW=stats.q1!==undefined?(Math.round((stats.q1-1.5*stats.iqr)*100)/100):'Q1−1.5×IQR',hiW=stats.q3!==undefined?(Math.round((stats.q3+1.5*stats.iqr)*100)/100):'Q3+1.5×IQR';div.innerHTML='<div class="boxplot-legend-inner"><div class="bl-title">Как читать боксплот</div><div class="bl-row"><span class="bl-line"></span><span class="bl-label"><b>Верхний ус</b> ≤ '+hiW+'</span></div><div class="bl-row"><span class="bl-box"></span><span class="bl-label"><b>Ящик</b> Q1 ('+q1+') — Q3 ('+q3+')</span></div><div class="bl-row"><span class="bl-line bl-median"></span><span class="bl-label"><b>Медиана</b> '+med+'</span></div><div class="bl-row"><span class="bl-line"></span><span class="bl-label"><b>Нижний ус</b> ≥ '+loW+'</span></div><div class="bl-row"><span class="bl-dot bl-mild">○</span><span class="bl-label">Умеренный выброс (1.5×IQR)</span></div><div class="bl-row"><span class="bl-dot bl-extreme">★</span><span class="bl-label">Сильный выброс (3×IQR)</span></div></div>';div.classList.remove('hidden');}
+
+// ── Нормальность ──────────────────────────────────────
+function renderNormality(stats){
+  var sec=document.getElementById('norm-section');
+  if(!stats.normality||((!stats.normality.sw)&&(!stats.normality.ks))){sec.classList.add('hidden');return;}
+  sec.classList.remove('hidden');var blk=document.getElementById('norm-block');blk.innerHTML='';
+  if(stats.normality.sw)blk.appendChild(normEl('Шапиро–Уилка'+(stats.n<30?' (n<30)':''),'W = '+stats.normality.sw.W+',  p = '+stats.normality.sw.p,stats.normality.sw.normal,'n ≤ 50. p > 0.05 → нормальное.'));
+  if(stats.normality.ks)blk.appendChild(normEl('Колмогорова–Смирнова','D = '+stats.normality.ks.D+',  p = '+stats.normality.ks.p+',  Dкрит = '+stats.normality.ks.critical,stats.normality.ks.normal,'n ≥ 8. D < Dкрит → нормальное.'));
+}
+function normEl(name,vals,ok,exp){var d=document.createElement('div');d.className='norm-test';d.innerHTML='<div class="norm-test-name">'+name+'</div><div class="norm-values">'+vals+'</div><span class="verdict '+(ok?'ok':'no')+'">'+(ok?'Нормальное (p > 0.05)':'Не нормальное (p ≤ 0.05)')+'</span><div class="norm-explain">'+exp+'</div>';return d;}
+
+// ── Корреляция ────────────────────────────────────────
+function updateCorrUseDesc(firstName) {
+  var block = document.getElementById('corr-use-desc');
+  var input = document.getElementById('corr-table-input');
+  if (descSheetData) {
+    document.getElementById('corr-use-desc-name').textContent = firstName || descSheetData.columns[0] || '';
+    block.classList.remove('hidden');
+    input.classList.add('hidden');
+    corrSheetData = descSheetData;
+    populateCorrSelectors(descSheetData.columns);
+    document.getElementById('corr-selectors').classList.remove('hidden');
+  }
+}
+function toggleCorrTableInput() {
+  var input = document.getElementById('corr-table-input');
+  input.classList.toggle('hidden');
+}
+function loadCorrTable() {
+  var url = document.getElementById('corr-url').value.trim();
+  if (!url) { showMsg('corr-load-msg','error','Вставь ссылку.'); return; }
+  showMsg('corr-load-msg','info','Загружаю...');
+  google.script.run
+    .withSuccessHandler(function(r) {
+      if (!r.ok) { showMsg('corr-load-msg','error',r.error); return; }
+      corrSheetData = r;
+      showMsg('corr-load-msg','ok','Загружено: ' + r.rowCount + ' строк.');
+      populateCorrSelectors(r.columns);
+      document.getElementById('corr-selectors').classList.remove('hidden');
+      document.getElementById('corr-use-desc').classList.add('hidden');
+    })
+    .withFailureHandler(function(e) { showMsg('corr-load-msg','error',e.message); })
+    .getSheetData(url);
+}
+function populateCorrSelectors(cols) {
+  var opts = cols.map(function(c,i){return'<option value="'+i+'">'+c+'</option>';}).join('');
+  var cx = document.getElementById('corr-col-x');
+  var cy = document.getElementById('corr-col-y');
+  if (cx) cx.innerHTML = opts;
+  if (cy) { cy.innerHTML = opts; if (cols.length > 1) cy.value = '1'; }
+}
+function togglePearsonConditions(btn) {
+  var list = document.getElementById('pearson-conditions-list');
+  if (!list) return;
+  var hidden = list.classList.toggle('hidden');
+  btn.textContent = hidden ? 'Подробнее ▾' : 'Скрыть ▴';
+}
+function runCorrelation() {
+  var xi = parseInt(document.getElementById('corr-col-x').value);
+  var yi = parseInt(document.getElementById('corr-col-y').value);
+  if (xi === yi) { showMsg('corr-msg','error','Выберите два разных столбца.'); return; }
+  var sd = corrSheetData || descSheetData;
+  if (!sd) { showMsg('corr-msg','error','Сначала загрузите таблицу.'); return; }
+  var cr = document.getElementById('corr-results'); if(cr)cr.classList.add('hidden');
+  showMsg('corr-msg','info','Считаю...');
+  google.script.run
+    .withSuccessHandler(onCorrReady)
+    .withFailureHandler(function(e){showMsg('corr-msg','error',e.message);})
+    .calculateCorrelation(sd, xi, yi);
+}
+function onCorrReady(res) {
+  var cm = document.getElementById('corr-msg'); if(cm)cm.style.display='none';
+  if (!res.ok) { showMsg('corr-msg','error',res.error); return; }
+  lastCorrResult = res;
+  document.getElementById('corr-results').classList.remove('hidden');
+  var bph = document.getElementById('corr-boxplots-host');
+  if (bph) bph.innerHTML = buildMiniBoxplot(res.xs,res.labelX) + buildMiniBoxplot(res.ys,res.labelY);
+  buildScatterChart(res.xs,res.ys,res.labelX,res.labelY,res.r);
+  var fmtP = function(p){if(p===null||p===undefined)return'—';if(p<0.001)return'< 0,001';return Number(p).toFixed(4).replace('.',',');};
+  document.getElementById('corr-normality-host').innerHTML =
+    normBoxCorr(res.labelX,res.swX,res.ksX,res.xNormFinal,res.largeSample) +
+    normBoxCorr(res.labelY,res.swY,res.ksY,res.yNormFinal,res.largeSample);
+  document.querySelectorAll('input[name="corrcoeff"]').forEach(function(r){r.checked=false;});
+  document.getElementById('corr-results-host').innerHTML='';
+}
+function normBoxCorr(label,sw,ks,isNorm,large){
+  var fmtP=function(p){if(p===null||p===undefined)return'—';if(p<0.001)return'< 0,001';return Number(p).toFixed(4).replace('.',',');};
+  var swW=sw&&sw.W!==null?sw.W:'—',swP=sw?fmtP(sw.p):'—',ksD=ks&&ks.D!==undefined?ks.D:'—',ksP=ks?fmtP(ks.p):'—';
+  return'<div class="corr-normality-box"><div class="corr-normality-label">'+label+'</div><div class="corr-normality-value">ШУ: W='+swW+', p='+swP+'</div><div class="corr-normality-value">КС: D='+ksD+', p='+ksP+'</div>'+(large?'<div style="font-size:11px;color:var(--muted)">n>50 — основной КС</div>':'')+
+    '<div class="corr-normality-verdict" style="color:'+(isNorm?'#2d6a4f':'#a4382d')+'">'+(isNorm?'Нормальное':'Не нормальное')+'</div></div>';
+}
+function renderCorrResult() {
+  if (!lastCorrResult) return;
+  var res = lastCorrResult;
+  var sel = document.querySelector('input[name="corrcoeff"]:checked');
+  if (!sel) return;
+  var usePearson = sel.value === 'pearson';
+  var fmtP = function(p){if(p===null||p===undefined)return'—';if(p<0.001)return'< 0,001';return Number(p).toFixed(4).replace('.',',');};
+  var fmtR = function(r){return r!==null&&r!==undefined?Number(r).toFixed(4).replace('.',','):'—';};
+  var coefLabel = usePearson ? 'r-Пирсона' : 'r-Спирмена';
+  var r = usePearson ? res.r : res.rho;
+  var p = usePearson ? res.pPearson : res.pSpearman;
+  var s = sigStars(p); var sig = p!==null&&p!==undefined&&p<=0.05;
+  document.getElementById('corr-results-host').innerHTML =
+    '<div class="corr-rec" style="margin-top:0">'+
+    '<div style="margin-bottom:6px"><strong>'+coefLabel+' = '+fmtR(r)+(s?' <span class="stars">'+s+'</span>':'')+'</strong></div>'+
+    '<div style="font-size:13px;margin-bottom:4px">Уровень статистической значимости: <strong>p = '+fmtP(p)+'</strong></div>'+
+    '<div style="font-size:13px;margin-bottom:4px">N = '+res.n+'</div>'+
+    '<div style="font-size:13px">'+(sig?'Связь статистически значима (p ≤ 0,05), характер — '+corrStrength(r)+'.':'Связь статистически незначима (p > 0,05).')+'</div></div>'+
+    '<div class="sig-legend" style="margin-top:6px"><span>* p ≤ 0,05</span><span>** p ≤ 0,01</span><span>*** p ≤ 0,001</span></div>';
+}
+function buildScatterChart(xs,ys,lX,lY,r){
+  if(scatterChart){scatterChart.destroy();scatterChart=null;}
+  var n=xs.length,mx=xs.reduce(function(s,v){return s+v;},0)/n,my=ys.reduce(function(s,v){return s+v;},0)/n,num=0,denom=0;
+  for(var i=0;i<n;i++){var dx=xs[i]-mx;num+=dx*(ys[i]-my);denom+=dx*dx;}
+  var slope=denom?num/denom:0,intercept=my-slope*mx,minX=Math.min.apply(null,xs),maxX=Math.max.apply(null,xs);
+  scatterChart=new Chart(document.getElementById('scatter-chart').getContext('2d'),{type:'scatter',data:{datasets:[{label:'Наблюдения',data:xs.map(function(x,i){return{x:x,y:ys[i]};}),backgroundColor:'rgba(139,69,19,0.55)',borderColor:'#8b4513',pointRadius:4,pointHoverRadius:6},{label:'Тренд (r='+Number(r).toFixed(3)+')',data:[{x:minX,y:slope*minX+intercept},{x:maxX,y:slope*maxX+intercept}],type:'line',borderColor:'#285a84',borderWidth:2,pointRadius:0,fill:false,tension:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11}}}},scales:{x:{title:{display:true,text:lX,font:{size:11}}},y:{title:{display:true,text:lY,font:{size:11}}}}}});
+}
+function buildMiniBoxplot(vals,label){
+  if(!vals||vals.length<4)return'<div class="mini-bp-item"><div class="mini-bp-label">'+label+'</div><span style="font-size:12px;color:var(--muted)">Недостаточно данных</span></div>';
+  var sorted=vals.slice().sort(function(a,b){return a-b;}),n=sorted.length;
+  function qnt(p){var i=p*(n-1),lo=Math.floor(i),hi=Math.ceil(i);return sorted[lo]+(sorted[hi]-sorted[lo])*(i-lo);}
+  var q1=qnt(0.25),med=qnt(0.5),q3=qnt(0.75),iqr=q3-q1,f1lo=q1-1.5*iqr,f1hi=q3+1.5*iqr;
+  var wMin=sorted[0],wMax=sorted[n-1];
+  for(var i=0;i<n;i++){if(sorted[i]>=f1lo){wMin=sorted[i];break;}}
+  for(var j=n-1;j>=0;j--){if(sorted[j]<=f1hi){wMax=sorted[j];break;}}
+  var outliers=sorted.filter(function(v){return v<f1lo||v>f1hi;});
+  var W=210,H=60,pad=18,vmin=sorted[0],vmax=sorted[n-1],vrange=vmax-vmin||1;
+  function px(v){return pad+(v-vmin)/vrange*(W-2*pad);}
+  var midY=26,boxH=20,pQ1=px(q1),pQ3=px(q3),pMed=px(med),pWMin=px(wMin),pWMax=px(wMax);
+  var outDots=outliers.map(function(v){return'<circle cx="'+px(v)+'" cy="'+midY+'" r="4.5" fill="none" stroke="#a4382d" stroke-width="1.8"/>';}).join('');
+  var svg='<svg width="'+W+'" height="'+H+'" style="display:block;overflow:visible"><line x1="'+pWMin+'" y1="'+midY+'" x2="'+pQ1+'" y2="'+midY+'" stroke="rgba(139,69,19,.7)" stroke-width="2"/><line x1="'+pQ3+'" y1="'+midY+'" x2="'+pWMax+'" y2="'+midY+'" stroke="rgba(139,69,19,.7)" stroke-width="2"/><line x1="'+pWMin+'" y1="'+(midY-6)+'" x2="'+pWMin+'" y2="'+(midY+6)+'" stroke="rgba(139,69,19,.7)" stroke-width="2"/><line x1="'+pWMax+'" y1="'+(midY-6)+'" x2="'+pWMax+'" y2="'+(midY+6)+'" stroke="rgba(139,69,19,.7)" stroke-width="2"/><rect x="'+pQ1+'" y="'+(midY-boxH/2)+'" width="'+(Math.max(2,pQ3-pQ1))+'" height="'+boxH+'" fill="rgba(139,69,19,.15)" stroke="rgba(139,69,19,.8)" stroke-width="2" rx="2"/><line x1="'+pMed+'" y1="'+(midY-boxH/2)+'" x2="'+pMed+'" y2="'+(midY+boxH/2)+'" stroke="rgba(139,69,19,1)" stroke-width="2.5"/>'+outDots+'<text x="'+px(vmin)+'" y="'+(H-2)+'" text-anchor="middle" font-size="10" fill="#72685c">'+vmin+'</text><text x="'+px(vmax)+'" y="'+(H-2)+'" text-anchor="middle" font-size="10" fill="#72685c">'+vmax+'</text></svg>';
+  var oLen=outliers.length,oWord=oLen===1?'выброс':(oLen>=2&&oLen<=4)?'выброса':'выбросов';
+  var verdict=oLen>0?'<span style="color:#a4382d;font-size:12px;font-weight:700">⚠ '+oLen+' '+oWord+'</span>':'<span style="color:#2d6a4f;font-size:12px;font-weight:700">✓ Выбросов нет</span>';
+  return'<div class="mini-bp-item"><div class="mini-bp-label">'+label+'</div>'+svg+'<div style="margin-top:4px">'+verdict+'</div></div>';
+}
+
+// ── Сравнение групп — одна таблица ───────────────────
+function updateGCOneUseDesc(firstName) {
+  var block = document.getElementById('gc-one-use-desc');
+  var input = document.getElementById('gc-one-table-input');
+  if (descSheetData) {
+    document.getElementById('gc-one-desc-name').textContent = firstName || descSheetData.columns[0] || '';
+    block.classList.remove('hidden');
+    input.classList.add('hidden');
+    gcOneSheetData = descSheetData;
+    populateGCOneSelectors(descSheetData.columns);
+    document.getElementById('gc-one-selectors').classList.remove('hidden');
+  }
+}
+function toggleGCOneTableInput() {
+  document.getElementById('gc-one-table-input').classList.toggle('hidden');
+}
+function loadGCOneTable() {
+  var url = document.getElementById('gc-one-url').value.trim();
+  if (!url) { showMsg('gc-one-load-msg','error','Вставь ссылку.'); return; }
+  showMsg('gc-one-load-msg','info','Загружаю...');
+  google.script.run
+    .withSuccessHandler(function(r) {
+      if (!r.ok) { showMsg('gc-one-load-msg','error',r.error); return; }
+      gcOneSheetData = r;
+      showMsg('gc-one-load-msg','ok','Загружено: ' + r.rowCount + ' строк.');
+      populateGCOneSelectors(r.columns);
+      document.getElementById('gc-one-selectors').classList.remove('hidden');
+      document.getElementById('gc-one-use-desc').classList.add('hidden');
+    })
+    .withFailureHandler(function(e){showMsg('gc-one-load-msg','error',e.message);})
+    .getSheetData(url);
+}
+function populateGCOneSelectors(cols) {
+  var opts = cols.map(function(c,i){return'<option value="'+i+'">'+c+'</option>';}).join('');
+  var gx = document.getElementById('gc-col-x'); var gy = document.getElementById('gc-col-y');
+  if (gx) gx.innerHTML = opts;
+  if (gy) { gy.innerHTML = opts; if (cols.length > 1) gy.value = '1'; }
+}
+function switchGCSource(mode) {
+  document.getElementById('gc-one-table').classList.toggle('hidden', mode !== 'one');
+  document.getElementById('gc-two-tables').classList.toggle('hidden', mode !== 'two');
+  document.getElementById('gc-results').classList.add('hidden');
+  document.getElementById('gc-results').innerHTML = '';
+  var gm = document.getElementById('gc-msg'); if(gm)gm.style.display='none';
+}
+function updateGCVarLabels() {
+  var sel = document.querySelector('input[name="groupmethod"]:checked');
+  var lx = document.getElementById('gc-label-x'); var ly = document.getElementById('gc-label-y');
+  if (!sel||!lx||!ly) return;
+  if (sel.value === 'chisquare') { lx.textContent='Первая переменная'; ly.textContent='Вторая переменная'; }
+  else { lx.textContent='Группирующая переменная'; ly.textContent='Зависимая переменная'; }
+}
+function runGroupComparison() {
+  var sel = document.querySelector('input[name="groupmethod"]:checked');
+  if (!sel) { showMsg('gc-msg','error','Выберите метод.'); return; }
+  var sd = gcOneSheetData || descSheetData;
+  if (!sd) { showMsg('gc-msg','error','Загрузите таблицу.'); return; }
+  var xi = parseInt(document.getElementById('gc-col-x').value);
+  var yi = parseInt(document.getElementById('gc-col-y').value);
+  if (isNaN(xi)||isNaN(yi)||xi===yi) { showMsg('gc-msg','error','Выберите два разных столбца.'); return; }
+  document.getElementById('gc-results').classList.add('hidden');
+  showMsg('gc-msg','info','Считаю...');
+  google.script.run
+    .withSuccessHandler(onGCReady).withFailureHandler(function(e){showMsg('gc-msg','error',e.message);})
+    .calculateGroupComparison(sd, xi, yi, sel.value);
+}
+
+// ── Сравнение групп — две таблицы ────────────────────
+function loadGCTable(num) {
+  var urlEl = document.getElementById('gc-url-'+num);
+  var msgEl = document.getElementById('gc-msg-'+num);
+  var url = urlEl.value.trim();
+  if (!url && num === 1 && (descSheetData || gcOneSheetData)) {
+    gcSheetData[1] = descSheetData || gcOneSheetData;
+    populateGCTableCols(1, gcSheetData[1].columns);
+    msgEl.className='msg msg-ok';msgEl.textContent='Используется загруженная таблица.';msgEl.style.display='block';
+    return;
+  }
+  if (!url) { msgEl.className='msg msg-error';msgEl.textContent='Введите URL.';msgEl.style.display='block';return; }
+  msgEl.className='msg msg-info';msgEl.textContent='Загружаю...';msgEl.style.display='block';
+  google.script.run
+    .withSuccessHandler(function(r){
+      if(!r.ok){msgEl.className='msg msg-error';msgEl.textContent=r.error;msgEl.style.display='block';return;}
+      gcSheetData[num]=r;populateGCTableCols(num,r.columns);
+      msgEl.className='msg msg-ok';msgEl.textContent='Загружено: '+r.rowCount+' строк.';msgEl.style.display='block';
+    }).withFailureHandler(function(e){msgEl.className='msg msg-error';msgEl.textContent=e.message;msgEl.style.display='block';})
+    .getSheetData(url);
+}
+function populateGCTableCols(num, cols) {
+  var wrap = document.getElementById('gc-col-wrap-'+num);
+  var sel = document.getElementById('gc-col-'+num);
+  sel.innerHTML = cols.map(function(c,i){return'<option value="'+i+'">'+c+'</option>';}).join('');
+  wrap.classList.remove('hidden');
+}
+function runTwoTableComparison() {
+  var sel = document.querySelector('input[name="groupmethod2"]:checked');
+  if (!sel) { showMsg('gc-msg','error','Выберите метод.'); return; }
+  if (!gcSheetData[1]) { showMsg('gc-msg','error','Загрузите таблицу 1.'); return; }
+  if (!gcSheetData[2]) { showMsg('gc-msg','error','Загрузите таблицу 2.'); return; }
+  var col1=parseInt(document.getElementById('gc-col-1').value);
+  var col2=parseInt(document.getElementById('gc-col-2').value);
+  var lbl1=document.getElementById('gc-label-1').value.trim()||gcSheetData[1].columns[col1]||'Таблица 1';
+  var lbl2=document.getElementById('gc-label-2').value.trim()||gcSheetData[2].columns[col2]||'Таблица 2';
+  document.getElementById('gc-results').classList.add('hidden');
+  showMsg('gc-msg','info','Считаю...');
+  google.script.run
+    .withSuccessHandler(onGCReady).withFailureHandler(function(e){showMsg('gc-msg','error',e.message);})
+    .calculateTwoTableComparison(gcSheetData[1],col1,lbl1,gcSheetData[2],col2,lbl2,sel.value);
+}
+function onGCReady(res) {
+  var cm=document.getElementById('gc-msg');if(cm)cm.style.display='none';
+  if(!res.ok){showMsg('gc-msg','error',res.error);return;}
+  lastGCResult=res;
+  var div=document.getElementById('gc-results');div.classList.remove('hidden');div.innerHTML=renderGCResult(res);
+}
+function renderGCResult(res){
+  var fmtP=function(p){if(p<0.001)return'< 0,001';return Number(p).toFixed(4).replace('.',',');};
+  var html='<div class="gc-result"><div class="gc-result-title">'+res.methodLabel+'</div>';
+  if(res.method==='ttest'){
+    html+='<table class="gc-stat-table"><thead><tr><th>Группа</th><th>N</th><th>M</th><th>SD</th></tr></thead><tbody><tr><td>'+res.group1+'</td><td>'+res.n1+'</td><td>'+res.m1+'</td><td>'+res.sd1+'</td></tr><tr><td>'+res.group2+'</td><td>'+res.n2+'</td><td>'+res.m2+'</td><td>'+res.sd2+'</td></tr></tbody></table>';
+    html+='<div style="font-size:13px">t = <b>'+res.t+'</b>, df = '+res.df+', p = <b>'+fmtP(res.p)+'</b></div>';
+  } else if(res.method==='mannwhitney'){
+    html+='<table class="gc-stat-table"><thead><tr><th>Группа</th><th>N</th><th>Медиана</th></tr></thead><tbody><tr><td>'+res.group1+'</td><td>'+res.n1+'</td><td>'+res.med1+'</td></tr><tr><td>'+res.group2+'</td><td>'+res.n2+'</td><td>'+res.med2+'</td></tr></tbody></table>';
+    html+='<div style="font-size:13px">U = <b>'+res.U+'</b>, z = '+res.z+', p = <b>'+fmtP(res.p)+'</b></div>';
+  } else if(res.method==='anova'){
+    html+='<table class="gc-stat-table"><thead><tr><th>Группа</th><th>N</th><th>M</th><th>SD</th></tr></thead><tbody>';
+    res.groupStats.forEach(function(g){html+='<tr><td>'+g.name+'</td><td>'+g.n+'</td><td>'+g.mean+'</td><td>'+g.sd+'</td></tr>';});
+    html+='</tbody></table><div style="font-size:13px">F = <b>'+res.F+'</b>, df = '+res.dfB+'/'+res.dfW+', p = <b>'+fmtP(res.p)+'</b></div>';
+  } else if(res.method==='kruskalwallis'){
+    html+='<table class="gc-stat-table"><thead><tr><th>Группа</th><th>N</th><th>Медиана</th><th>Σ рангов</th></tr></thead><tbody>';
+    res.groupStats.forEach(function(g){html+='<tr><td>'+g.name+'</td><td>'+g.n+'</td><td>'+g.median+'</td><td>'+g.rankSum+'</td></tr>';});
+    html+='</tbody></table><div style="font-size:13px">H = <b>'+res.H+'</b>, df = '+res.df+', p = <b>'+fmtP(res.p)+'</b></div>';
+  } else if(res.method==='chisquare'){
+    html+='<div style="font-size:13px;margin-bottom:8px">'+res.col1label+' × '+res.col2label+'</div>';
+    html+='<div style="overflow-x:auto"><table class="gc-stat-table"><thead><tr><th></th>';
+    res.colNames.forEach(function(c){html+='<th>'+c+'</th>';});
+    html+='</tr></thead><tbody>';
+    res.rowNames.forEach(function(r,i){html+='<tr><td><b>'+r+'</b></td>';res.observed[i].forEach(function(v){html+='<td>'+v+'</td>';});html+='</tr>';});
+    html+='</tbody></table></div>';
+    html+='<div style="font-size:13px;margin-top:6px">χ² = <b>'+res.chi2+'</b>, df = '+res.df+', p = <b>'+fmtP(res.p)+'</b>'+(res.yatesApplied?' (поправка Йетса)':'')+'</div>';
+    if(res.minExpected<5)html+='<div style="font-size:12px;color:#8a5d16;margin-top:4px">⚠ Мин. ожидаемая частота = '+res.minExpected+' (< 5 — ненадёжно)</div>';
+  }
+  html+='<div class="gc-verdict '+(res.sig?'sig':'nosig')+'">'+(res.sig?'Различия статистически значимы (p ≤ 0,05)':'Различия статистически незначимы (p > 0,05)')+'</div></div>';
+  return html;
+}
+
+// ── Вспомогательные ──────────────────────────────────
+function sigStars(p){if(p===null||p===undefined)return'';if(p<=0.001)return'***';if(p<=0.01)return'**';if(p<=0.05)return'*';return'';}
+function corrStrength(r){var a=Math.abs(r);if(a<0.3)return'слабая';if(a<0.5)return'умеренная';if(a<0.7)return'значимая';return'сильная';}
+function toggleExample(btn){var block=btn.nextElementSibling;var hidden=block.classList.toggle('hidden');btn.textContent=hidden?'Показать пример':'Скрыть пример';}
+function showMsg(id,type,text){var el=document.getElementById(id);if(!el)return;el.className='msg msg-'+type;el.innerHTML=text;el.style.display='block';}
+</script>
+</body>
+</html>

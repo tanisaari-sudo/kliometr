@@ -1,0 +1,10 @@
+# Data files
+*.xlsx
+*.xls
+
+# Dev scripts
+*.py
+
+# OS
+.DS_Store
+Thumbs.db
